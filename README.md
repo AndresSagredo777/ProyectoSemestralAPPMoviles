@@ -23,16 +23,16 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC*
 
 ## Tecnologías
 
-| Capa | Tecnologías |
-| --- | --- |
-| Android | Kotlin, Jetpack Compose, Material 3, Navigation Compose |
-| Arquitectura Android | ViewModel, UiState, StateFlow, corrutinas |
-| Comunicación | Retrofit y Gson; HTTP/JSON |
-| Backend | Java 17, Spring Boot 4.1.1, Spring Web MVC |
-| Persistencia del servidor | Spring Data JPA, Hibernate, H2 en archivo local |
-| Persistencia del dispositivo | DataStore Preferences y SharedPreferences |
-| Recursos Android | Cámara, galería, FileProvider, DownloadManager |
-| Herramientas | Android Studio, Maven Wrapper, Gradle Wrapper, Git y GitHub |
+| Capa                         | Tecnologías                                                 |
+| ---------------------------- | ----------------------------------------------------------- |
+| Android                      | Kotlin, Jetpack Compose, Material 3, Navigation Compose     |
+| Arquitectura Android         | ViewModel, UiState, StateFlow, corrutinas                   |
+| Comunicación                 | Retrofit y Gson; HTTP/JSON                                  |
+| Backend                      | Java 17, Spring Boot 4.1.1, Spring Web MVC                  |
+| Persistencia del servidor    | Spring Data JPA, Hibernate, H2 en archivo local             |
+| Persistencia del dispositivo | DataStore Preferences y SharedPreferences                   |
+| Recursos Android             | Cámara, galería, FileProvider, DownloadManager              |
+| Herramientas                 | Android Studio, Maven Wrapper, Gradle Wrapper, Git y GitHub |
 
 ## Arquitectura
 
@@ -149,15 +149,24 @@ Desde `backend`:
 .\mvnw.cmd test
 ```
 
-Los tests usan una base H2 **en memoria** configurada en `src/test/resources/application.properties`, separada de la base de datos del servidor. El test actual comprueba que el contexto de Spring Boot se inicia correctamente.
+El backend cuenta con **11 pruebas automatizadas** utilizando JUnit 5, Mockito y MockMvc:
+
+- **4 pruebas de VideoService:** consulta, creación y eliminación de videos, incluyendo IDs inexistentes.
+- **2 pruebas de CategoriaService:** consulta de categorías y manejo de listas vacías.
+- **4 pruebas de VideoController:** respuestas HTTP GET (200), POST (201), DELETE (204) y DELETE de un ID inexistente (404).
+- **1 prueba de inicio:** comprueba que el contexto de Spring Boot cargue correctamente.
+
+Las pruebas unitarias y del controlador utilizan repositorios o servicios simulados mediante Mockito, mientras que la prueba de contexto utiliza una base H2 en memoria configurada en `src/test/resources/application.properties`. Esto evita modificar la base de datos real.
+
+**Resultado obtenido:** 11 pruebas ejecutadas, 0 errores y BUILD SUCCESS.
 
 ## API REST
 
-| Método | Ruta | Descripción |
-| --- | --- | --- |
-| GET | `/api/categorias` | Obtener todas las categorías de H2. |
-| GET | `/api/videos` | Obtener todos los videos de H2. |
-| POST | `/api/videos` | Guardar un video recibido como JSON. |
+| Método | Ruta               | Descripción                                                                     |
+| ------ | ------------------ | ------------------------------------------------------------------------------- |
+| GET    | `/api/categorias`  | Obtener todas las categorías de H2.                                             |
+| GET    | `/api/videos`      | Obtener todos los videos de H2.                                                 |
+| POST   | `/api/videos`      | Guardar un video recibido como JSON.                                            |
 | DELETE | `/api/videos/{id}` | Eliminar un video por su ID; responde `204` si se elimina o `404` si no existe. |
 
 Los endpoints POST y DELETE están destinados a las pruebas académicas locales. **No cuentan con autenticación ni validaciones completas**, por lo que el backend no está preparado para publicarse como servicio abierto en Internet.
@@ -171,7 +180,7 @@ Los endpoints POST y DELETE están destinados a las pruebas académicas locales.
 - Confirmación de ese video dentro de la aplicación Android.
 - Verificación de persistencia tras reiniciar Spring Boot.
 - Eliminación del video de prueba mediante DELETE; se restauró la cantidad original de 4 videos.
-- Ejecución de `mvnw.cmd test` con **BUILD SUCCESS** y un test de inicio.
+- Ejecución de `mvnw.cmd test` con **BUILD SUCCESS**, 11 pruebas ejecutadas y 0 errores.
 
 Las funcionalidades Android de perfil, favoritos, roles, formularios y descarga de PDF deben comprobarse también durante la revisión final del grupo.
 
