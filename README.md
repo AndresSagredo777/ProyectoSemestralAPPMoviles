@@ -5,7 +5,7 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC*
 ## Integrantes
 
 - **Agustín Pérez:** Home adaptable, categorías, videos, navegación, integración Retrofit y backend Spring Boot con persistencia H2.
-- **Eduardo Caro:** perfil, recursos nativos, almacenamiento local, favoritos y navegación principal.
+- **Eduardo Caro:** perfil, recursos nativos, almacenamiento local, favoritos, navegación principal, roles (administrador, chef y usuario), gestión de videos desde Android (agregar, editar y eliminar), API externa, pruebas unitarias Android y APK firmado.
 - **Andrés Sagredo:** formulario de contacto, validaciones y guardado local del borrador.
 
 ## Funcionalidades
@@ -19,7 +19,9 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC*
 - Perfil con validaciones, selección de foto mediante cámara o galería y almacenamiento local.
 - Favoritos de videos y datos de perfil persistidos localmente con DataStore.
 - Formulario de contacto con validaciones y borrador local mediante SharedPreferences; **no envía mensajes a un servidor**.
-- Pantallas y funciones para los roles contemplados en el proyecto (administrador, chef y usuario).
+- Inicio de sesión y registro con **3 roles** (Usuario, Chef y Administrador); cada rol ve pestañas distintas.
+- **Gestión de videos desde Android** conectada al backend: el Chef y el Administrador agregan y editan videos; solo el Administrador los elimina.
+- **API externa TheMealDB**: sección *Postres del mundo* con buscador y receta completa de cada postre.
 
 ## Tecnologías
 
@@ -27,7 +29,7 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC*
 | ---------------------------- | ----------------------------------------------------------- |
 | Android                      | Kotlin, Jetpack Compose, Material 3, Navigation Compose     |
 | Arquitectura Android         | ViewModel, UiState, StateFlow, corrutinas                   |
-| Comunicación                 | Retrofit y Gson; HTTP/JSON                                  |
+| Comunicación                 | Retrofit y Gson; HTTP/JSON; API externa TheMealDB           |
 | Backend                      | Java 17, Spring Boot 4.1.1, Spring Web MVC                  |
 | Persistencia del servidor    | Spring Data JPA, Hibernate, H2 en archivo local             |
 | Persistencia del dispositivo | DataStore Preferences y SharedPreferences                   |
@@ -149,16 +151,30 @@ Desde `backend`:
 .\mvnw.cmd test
 ```
 
-El backend cuenta con **11 pruebas automatizadas** utilizando JUnit 5, Mockito y MockMvc:
+El backend cuenta con **18 pruebas automatizadas** utilizando JUnit 5, Mockito y MockMvc:
 
-- **4 pruebas de VideoService:** consulta, creación y eliminación de videos, incluyendo IDs inexistentes.
+- **8 pruebas de VideoService:** consulta, creación (con id asignado automáticamente), edición, eliminación y validación de videos, incluyendo IDs inexistentes.
 - **2 pruebas de CategoriaService:** consulta de categorías y manejo de listas vacías.
-- **4 pruebas de VideoController:** respuestas HTTP GET (200), POST (201), DELETE (204) y DELETE de un ID inexistente (404).
+- **7 pruebas de VideoController:** respuestas HTTP GET (200), POST (201), POST inválido (400), PUT (200), PUT de un ID inexistente (404), DELETE (204) y DELETE de un ID inexistente (404).
 - **1 prueba de inicio:** comprueba que el contexto de Spring Boot cargue correctamente.
 
 Las pruebas unitarias y del controlador utilizan repositorios o servicios simulados mediante Mockito, mientras que la prueba de contexto utiliza una base H2 en memoria configurada en `src/test/resources/application.properties`. Esto evita modificar la base de datos real.
 
-**Resultado obtenido:** 11 pruebas ejecutadas, 0 errores y BUILD SUCCESS.
+### 5. Ejecutar las pruebas unitarias de Android
+
+En Android Studio: clic derecho sobre `app/src/test/java` → **Run 'Tests in cl.duoc...'**, o desde la raíz del proyecto:
+
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
+
+Pruebas Android (JUnit 4 + kotlinx-coroutines-test, sin emulador):
+
+- `ValidadorPerfilTest`: nombre y celular del perfil.
+- `RolesYAccesoTest`: correo, contraseña, hash SHA-256, permisos por rol y reglas del administrador.
+- `ValidadorVideoTest`: título, descripción, enlace de YouTube y PDF opcional del formulario de videos.
+- `VideosViewModelTest`: agregar, editar y eliminar videos con un backend falso en memoria, y el mensaje cuando el servidor está apagado.
+- `PostreDetalleTest`: conversión de la respuesta de la API externa TheMealDB.
 
 ## API REST
 
@@ -166,8 +182,28 @@ Las pruebas unitarias y del controlador utilizan repositorios o servicios simula
 | ------ | ------------------ | ------------------------------------------------------------------------------- |
 | GET    | `/api/categorias`  | Obtener todas las categorías de H2.                                             |
 | GET    | `/api/videos`      | Obtener todos los videos de H2.                                                 |
-| POST   | `/api/videos`      | Guardar un video recibido como JSON.                                            |
+| POST   | `/api/videos`      | Crear un video; si llega sin `id`, el backend asigna el siguiente. Responde `201`, o `400` si faltan título, categoría o URL. |
+| PUT    | `/api/videos/{id}` | Editar un video; responde `200`, `400` si faltan datos o `404` si no existe.   |
 | DELETE | `/api/videos/{id}` | Eliminar un video por su ID; responde `204` si se elimina o `404` si no existe. |
+
+### Uso de la API desde Android
+
+| Pantalla | Rol | Endpoint |
+| --- | --- | --- |
+| Videos → botón **Agregar video** | Chef y Administrador | `POST /api/videos` |
+| Videos → **Editar** en una tarjeta | Chef y Administrador | `PUT /api/videos/{id}` |
+| Videos → **Eliminar** en una tarjeta (con confirmación) | Administrador | `DELETE /api/videos/{id}` |
+
+Flujo: `VideosScreen` → `VideosViewModel` (valida con `ValidadorVideo`) → `VideosRepository` → `ApiService` (Retrofit) → `VideoController` → `VideoService` → `VideoRepository` (JPA) → H2. Si el backend está apagado, la app muestra un mensaje y no se cierra.
+
+### API externa
+
+La sección **Categorías → Postres del mundo** consume la API pública [TheMealDB](https://www.themealdb.com/api.php) con un segundo cliente Retrofit (`ClienteApiExterna`):
+
+- `GET https://www.themealdb.com/api/json/v1/1/filter.php?c=Dessert`: lista de postres.
+- `GET https://www.themealdb.com/api/json/v1/1/lookup.php?i={id}`: ingredientes, preparación, país y video.
+
+No necesita clave y funciona aunque el backend propio esté apagado (requiere internet en el emulador o teléfono).
 
 Los endpoints POST y DELETE están destinados a las pruebas académicas locales. **No cuentan con autenticación ni validaciones completas**, por lo que el backend no está preparado para publicarse como servicio abierto en Internet.
 
@@ -193,3 +229,10 @@ Las funcionalidades Android de perfil, favoritos, roles, formularios y descarga 
 - El formulario de contacto valida y guarda un borrador local, pero no realiza un envío real.
 - La URL de Retrofit debe corresponder al entorno de ejecución (emulador o teléfono físico).
 - Antes de la evaluación, el grupo debe contrastar la implementación con la pauta oficial de EP3.
+
+## APK firmado
+
+1. En Android Studio: **Build → Generate Signed App Bundle or APK… → APK → Next**.
+2. **Create new…** para crear el KeyStore (`.jks`): ruta fuera del repositorio, contraseña, alias `mastermartini` y datos del certificado.
+3. Elegir la variante **release** y **Create**. El APK queda en `app/release/app-release.apk`.
+4. El archivo `.jks` y sus contraseñas **no se suben a GitHub** (están en `.gitignore`). Si se pierde el KeyStore no se pueden publicar actualizaciones de la app.
