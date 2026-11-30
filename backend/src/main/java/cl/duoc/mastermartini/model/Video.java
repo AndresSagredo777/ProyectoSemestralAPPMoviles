@@ -1,8 +1,15 @@
 package cl.duoc.mastermartini.model;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
+@Entity
+@Table(name = "videos")
 public class Video {
 
+    @Id
     private Long id;
+
     private String titulo;
     private String descripcion;
     private String categoria;
@@ -50,5 +57,29 @@ public class Video {
 
     public String getUrlRecetaPdf() {
         return urlRecetaPdf;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public void setDescripcion(String descripcion) {
+        this.descripcion = descripcion;
+    }
+
+    public void setCategoria(String categoria) {
+        this.categoria = categoria;
+    }
+
+    public void setUrlVideo(String urlVideo) {
+        this.urlVideo = urlVideo;
+    }
+
+    public void setUrlRecetaPdf(String urlRecetaPdf) {
+        this.urlRecetaPdf = urlRecetaPdf;
     }
 }

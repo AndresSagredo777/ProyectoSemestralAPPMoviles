@@ -1,52 +1,60 @@
 package cl.duoc.mastermartini.controller;
 
 import cl.duoc.mastermartini.model.Video;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import cl.duoc.mastermartini.service.VideoService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/videos")
 public class VideoController {
 
+    private final VideoService videoService;
+
+    public VideoController(VideoService videoService) {
+        this.videoService = videoService;
+    }
+
     @GetMapping
     public List<Video> obtenerVideos() {
+        return videoService.obtenerVideos();
+    }
 
-        return List.of(
-                new Video(
-                        1L,
-                        "Técnica con chocolate",
-                        "Contenido técnico de Master Martini sobre preparación y trabajo con chocolate.",
-                        "Chocolatería",
-                        "https://www.youtube.com/watch?v=v_WinlHRQt0",
-                        "/recetas/receta-chocolate.pdf"
-                ),
-                new Video(
-                        2L,
-                        "Preparación de pastelería",
-                        "Contenido técnico de Master Martini orientado a preparaciones de pastelería.",
-                        "Pastelería",
-                        "https://www.youtube.com/watch?v=vmC2JpTvrLM",
-                        "/recetas/tarta-coco.pdf"
-                ),
-                new Video(
-                        3L,
-                        "Preparación de heladería",
-                        "Contenido técnico de Master Martini relacionado con productos y técnicas de heladería.",
-                        "Heladería",
-                        "https://www.youtube.com/watch?v=KhhA9pAJZxA",
-                        "/recetas/receta-helado.pdf"
-                ),
-                new Video(
-                        4L,
-                        "Masa de hojaldre",
-                        "Preparación de masa laminada utilizando Master Export Hoja.",
-                        "Bollería",
-                        "https://www.youtube.com/watch?v=1yv3Kb7KdEk",
-                        "/recetas/receta-ojaldre.pdf"
-                )
-        );
+    @PostMapping
+    public ResponseEntity<?> guardarVideo(@RequestBody Video video) {
+        String error = videoService.validar(video);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", error));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(videoService.guardarVideo(video));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> actualizarVideo(
+            @PathVariable Long id,
+            @RequestBody Video video
+    ) {
+        String error = videoService.validar(video);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", error));
+        }
+        return videoService.actualizarVideo(id, video)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminarVideo(@PathVariable Long id) {
+
+        if (!videoService.eliminarVideo(id)) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.noContent().build();
     }
 }

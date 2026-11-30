@@ -26,8 +26,10 @@ enum class DestinoPrincipal(
     /** Indica si este destino debe verse seleccionado según la pantalla actual. */
     fun estaSeleccionado(rutaActual: String?): Boolean = when (this) {
         INICIO -> rutaActual == Ruta.Inicio.ruta
-        // La lista de videos pertenece a la sección Categorías.
-        CATEGORIAS -> rutaActual == Ruta.Categorias.ruta || rutaActual == Ruta.Videos.ruta
+        // Los videos y los postres del mundo pertenecen a la sección Categorías.
+        CATEGORIAS -> rutaActual == Ruta.Categorias.ruta ||
+            rutaActual == Ruta.Videos.ruta ||
+            rutaActual == Ruta.Inspiracion.ruta
         RECETAS -> rutaActual == Ruta.Recetas.ruta
         ADMIN -> rutaActual == Ruta.Admin.ruta
         PERFIL -> rutaActual == Ruta.Perfil.ruta

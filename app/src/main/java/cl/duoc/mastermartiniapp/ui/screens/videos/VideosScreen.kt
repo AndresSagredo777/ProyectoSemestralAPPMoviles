@@ -24,7 +24,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +71,8 @@ import cl.duoc.mastermartiniapp.viewmodel.VideosViewModel
 fun VideosScreen(
     categoria: String,
     onVolver: (() -> Unit)? = null,
+    puedeEditar: Boolean = false,
+    puedeEliminar: Boolean = false,
     videosViewModel: VideosViewModel = viewModel(),
     favoritosViewModel: FavoritosViewModel = viewModel()
 ) {
@@ -75,11 +83,60 @@ fun VideosScreen(
 
     val context = LocalContext.current
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Muestra el resultado de agregar, editar o eliminar un video.
+    LaunchedEffect(uiState.mensaje) {
+        uiState.mensaje?.let { texto ->
+            snackbarHostState.showSnackbar(texto)
+            videosViewModel.mensajeMostrado()
+        }
+    }
+
+    uiState.formulario?.let { formulario ->
+        FormularioVideoDialog(
+            formulario = formulario,
+            categoria = categoria,
+            onTituloChange = videosViewModel::onTituloChange,
+            onDescripcionChange = videosViewModel::onDescripcionChange,
+            onUrlVideoChange = videosViewModel::onUrlVideoChange,
+            onUrlPdfChange = videosViewModel::onUrlPdfChange,
+            onGuardar = { videosViewModel.guardar(categoria) },
+            onCancelar = videosViewModel::cerrarFormulario
+        )
+    }
+
+    uiState.videoPorEliminar?.let { video ->
+        AlertDialog(
+            onDismissRequest = videosViewModel::cancelarEliminar,
+            title = { Text("Eliminar video") },
+            text = {
+                Text("¿Seguro que quieres eliminar \"${video.titulo}\"? Se borrará del servidor para todos los usuarios.")
+            },
+            confirmButton = {
+                TextButton(onClick = videosViewModel::confirmarEliminar) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = videosViewModel::cancelarEliminar) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
     VideosContenido(
         categoria = categoria,
         uiState = uiState,
         idsFavoritos = idsFavoritos,
         onVolver = onVolver,
+        snackbarHostState = snackbarHostState,
+        puedeEditar = puedeEditar,
+        puedeEliminar = puedeEliminar,
+        onAgregar = videosViewModel::abrirNuevo,
+        onEditar = videosViewModel::abrirEdicion,
+        onEliminar = videosViewModel::pedirEliminar,
 
         onReintentar = {
             videosViewModel.cargarVideos()
@@ -134,7 +191,13 @@ fun VideosContenido(
     idsFavoritos: Set<Long> = emptySet(),
     onAlternarFavorito: (Video) -> Unit = {},
     onVolver: (() -> Unit)? = null,
-    onDescargarReceta: (String, String) -> Unit = { _, _ -> }
+    onDescargarReceta: (String, String) -> Unit = { _, _ -> },
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    puedeEditar: Boolean = false,
+    puedeEliminar: Boolean = false,
+    onAgregar: () -> Unit = {},
+    onEditar: (Video) -> Unit = {},
+    onEliminar: (Video) -> Unit = {}
 ) {
 
     val videosCategoria =
@@ -147,6 +210,24 @@ fun VideosContenido(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+
+        // Solo Chef y Administrador ven el botón para agregar videos.
+        floatingActionButton = {
+            if (puedeEditar && !uiState.cargando && uiState.mensajeError == null) {
+                ExtendedFloatingActionButton(
+                    onClick = onAgregar,
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_agregar),
+                            contentDescription = null
+                        )
+                    },
+                    text = { Text("Agregar video") }
+                )
+            }
+        },
 
         topBar = {
 
@@ -218,6 +299,10 @@ fun VideosContenido(
                     onVerVideo = onVerVideo,
                     onAlternarFavorito = onAlternarFavorito,
                     onDescargarReceta = onDescargarReceta,
+                    puedeEditar = puedeEditar,
+                    puedeEliminar = puedeEliminar,
+                    onEditar = onEditar,
+                    onEliminar = onEliminar,
 
                     modifier = Modifier
                         .fillMaxSize()
@@ -235,19 +320,28 @@ fun ListaVideos(
     modifier: Modifier = Modifier,
     idsFavoritos: Set<Long> = emptySet(),
     onAlternarFavorito: (Video) -> Unit = {},
-    onDescargarReceta: (String, String) -> Unit = { _, _ -> }
+    onDescargarReceta: (String, String) -> Unit = { _, _ -> },
+    puedeEditar: Boolean = false,
+    puedeEliminar: Boolean = false,
+    onEditar: (Video) -> Unit = {},
+    onEliminar: (Video) -> Unit = {}
 ) {
 
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
+        // Espacio extra abajo para que el botón flotante no tape la última tarjeta.
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-        items(videos) { video ->
+        items(videos, key = { it.id }) { video ->
 
             VideoCard(
                 video = video,
+                puedeEditar = puedeEditar,
+                puedeEliminar = puedeEliminar,
+                onEditar = { onEditar(video) },
+                onEliminar = { onEliminar(video) },
                 esFavorito = video.id in idsFavoritos,
                 onVerVideo = {
                     onVerVideo(video.urlVideo)
@@ -271,7 +365,11 @@ fun VideoCard(
     onVerVideo: () -> Unit,
     esFavorito: Boolean = false,
     onAlternarFavorito: () -> Unit = {},
-    onDescargarReceta: () -> Unit = {}
+    onDescargarReceta: () -> Unit = {},
+    puedeEditar: Boolean = false,
+    puedeEliminar: Boolean = false,
+    onEditar: () -> Unit = {},
+    onEliminar: () -> Unit = {}
 ) {
 
     Card(
@@ -375,6 +473,38 @@ fun VideoCard(
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(if (video.urlRecetaPdf != null) "Descargar ingredientes (PDF)" else "PDF no disponible")
+            }
+
+            // Gestión del video: Chef y Admin editan; solo el Admin elimina.
+            if (puedeEditar || puedeEliminar) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    if (puedeEditar) {
+                        TextButton(onClick = onEditar) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_editar),
+                                contentDescription = null
+                            )
+                            Text("Editar", modifier = Modifier.padding(start = 6.dp))
+                        }
+                    }
+                    if (puedeEliminar) {
+                        TextButton(onClick = onEliminar) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_eliminar),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Text(
+                                "Eliminar",
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(start = 6.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
