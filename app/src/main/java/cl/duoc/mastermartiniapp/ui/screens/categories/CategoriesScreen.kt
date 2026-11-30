@@ -1,5 +1,9 @@
 package cl.duoc.mastermartiniapp.ui.screens.categories
 
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,28 +29,38 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.duoc.mastermartiniapp.R
 import cl.duoc.mastermartiniapp.model.Categoria
 import cl.duoc.mastermartiniapp.ui.theme.MasterMartiniApp_Grupo9Theme
 import cl.duoc.mastermartiniapp.ui.utils.obtenerWindowSizeClass
 import cl.duoc.mastermartiniapp.viewmodel.CategoriasUiState
 import cl.duoc.mastermartiniapp.viewmodel.CategoriasViewModel
 
+private const val PERMISO_RED_LOCAL = "android.permission.ACCESS_LOCAL_NETWORK"
+
 @Composable
 fun CategoriasScreen(
     onCategoriaSeleccionada: (String) -> Unit,
+    onAbrirInspiracion: () -> Unit = {},
     categoriasViewModel: CategoriasViewModel = viewModel()
 ) {
 
@@ -54,13 +68,32 @@ fun CategoriasScreen(
 
     val windowSizeClass = obtenerWindowSizeClass()
 
+    val context = LocalContext.current
+
+    // Android 17 (API 37) exige permiso de red local para llegar al backend en el PC.
+    // Se pide también aquí por si el usuario entra desde la barra inferior
+    // sin pasar por "Explorar contenido" del Inicio.
+    val solicitudRedLocal = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) categoriasViewModel.cargarCategorias()
+    }
+
+    LaunchedEffect(Unit) {
+        val faltaPermiso = Build.VERSION.SDK_INT >= 37 &&
+            ContextCompat.checkSelfPermission(context, PERMISO_RED_LOCAL) !=
+            PackageManager.PERMISSION_GRANTED
+        if (faltaPermiso) solicitudRedLocal.launch(PERMISO_RED_LOCAL)
+    }
+
     CategoriasContenido(
         uiState = uiState,
         anchoPantalla = windowSizeClass.widthSizeClass,
         onReintentar = {
             categoriasViewModel.cargarCategorias()
         },
-        onCategoriaSeleccionada = onCategoriaSeleccionada
+        onCategoriaSeleccionada = onCategoriaSeleccionada,
+        onAbrirInspiracion = onAbrirInspiracion
     )
 }
 
@@ -70,7 +103,8 @@ fun CategoriasContenido(
     uiState: CategoriasUiState,
     anchoPantalla: WindowWidthSizeClass,
     onReintentar: () -> Unit,
-    onCategoriaSeleccionada: (String) -> Unit
+    onCategoriaSeleccionada: (String) -> Unit,
+    onAbrirInspiracion: () -> Unit = {}
 ) {
 
     Scaffold(
@@ -85,6 +119,16 @@ fun CategoriasContenido(
                         text = "Categorías",
                         style = MaterialTheme.typography.titleLarge
                     )
+                },
+                actions = {
+                    // Acceso a la API externa: funciona aunque el backend esté apagado.
+                    TextButton(onClick = onAbrirInspiracion) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mundo),
+                            contentDescription = null
+                        )
+                        Text("Postres del mundo", modifier = Modifier.padding(start = 6.dp))
+                    }
                 }
             )
         }
@@ -531,4 +575,4 @@ fun CategoriasErrorPreview() {
             onCategoriaSeleccionada = {}
         )
     }
-}
+}
