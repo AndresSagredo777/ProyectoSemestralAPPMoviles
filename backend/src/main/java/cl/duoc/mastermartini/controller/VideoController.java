@@ -1,14 +1,13 @@
-
 package cl.duoc.mastermartini.controller;
 
 import cl.duoc.mastermartini.model.Video;
 import cl.duoc.mastermartini.service.VideoService;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/videos")
@@ -26,10 +25,29 @@ public class VideoController {
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Video guardarVideo(@RequestBody Video video) {
-        return videoService.guardarVideo(video);
+    public ResponseEntity<?> guardarVideo(@RequestBody Video video) {
+        String error = videoService.validar(video);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", error));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(videoService.guardarVideo(video));
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> actualizarVideo(
+            @PathVariable Long id,
+            @RequestBody Video video
+    ) {
+        String error = videoService.validar(video);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", error));
+        }
+        return videoService.actualizarVideo(id, video)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminarVideo(@PathVariable Long id) {
 
