@@ -70,15 +70,27 @@ fun FormularioContacto(
             supportingText = state.mensajeError?.let { { Text(it) } },
             trailingIcon = state.mensajeError?.let { { Text("⚠️") } }
         )
-        Button(onClick = onEnviar, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
+        Button(
+            onClick = onEnviar,
+            enabled = !state.enviando,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp)
+        ) {
             Text("➤")
-            Text("  Enviar consulta")
+            Text(if (state.enviando) "  Enviando…" else "  Enviar consulta")
+        }
+        state.errorEnvio?.let { error ->
+            Text(
+                text = error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         AnimatedVisibility(visible = state.enviado, enter = fadeIn() + slideInVertically()) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("✓", color = MaterialTheme.colorScheme.primary)
-                    Text("Formulario validado y guardado en este dispositivo.", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Consulta enviada. Te responderemos a tu correo.", color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
         }

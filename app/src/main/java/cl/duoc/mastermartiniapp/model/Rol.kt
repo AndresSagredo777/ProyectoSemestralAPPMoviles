@@ -15,11 +15,11 @@ enum class Rol(
     ),
     CHEF(
         etiqueta = "Chef",
-        descripcion = "Además publica sus propias recetas."
+        descripcion = "Además publica recetas y agrega o edita videos."
     ),
     ADMIN(
         etiqueta = "Administrador",
-        descripcion = "Además gestiona las cuentas y sus roles."
+        descripcion = "Además elimina videos y gestiona las cuentas y sus roles."
     );
 
     /** Chef y Administrador pueden publicar recetas. */

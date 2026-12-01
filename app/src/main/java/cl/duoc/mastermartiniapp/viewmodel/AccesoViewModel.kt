@@ -3,7 +3,8 @@ package cl.duoc.mastermartiniapp.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.mastermartiniapp.repository.CuentasRepository
+import cl.duoc.mastermartiniapp.repository.AutenticacionRepository
+import cl.duoc.mastermartiniapp.repository.ResultadoAcceso
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,7 @@ data class AccesoUiState(
  */
 class AccesoViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = CuentasRepository(application)
+    private val autenticacion = AutenticacionRepository(application)
 
     private val _uiState = MutableStateFlow(AccesoUiState())
     val uiState: StateFlow<AccesoUiState> = _uiState.asStateFlow()
@@ -94,27 +95,47 @@ class AccesoViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, errorGeneral = null) }
 
-            if (actual.modoRegistro) {
-                val creada = repository.registrar(actual.nombre, actual.correo, actual.clave)
-                if (creada) {
-                    _uiState.value = AccesoUiState() // se limpian los datos, incluida la contraseña
-                } else {
-                    _uiState.update {
-                        it.copy(cargando = false, correoError = "Ya existe una cuenta con este correo.")
-                    }
-                }
+            val resultado = if (actual.modoRegistro) {
+                autenticacion.registrar(actual.nombre, actual.correo, actual.clave)
             } else {
-                val cuenta = repository.iniciarSesion(actual.correo, actual.clave)
-                if (cuenta != null) {
-                    _uiState.value = AccesoUiState()
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            cargando = false,
-                            clave = "",
-                            errorGeneral = "Correo o contraseña incorrectos."
-                        )
-                    }
+                autenticacion.iniciarSesion(actual.correo, actual.clave)
+            }
+
+            when (resultado) {
+                is ResultadoAcceso.Ok ->
+                    _uiState.value = AccesoUiState() // se limpian los datos, incluida la contraseña
+
+                ResultadoAcceso.CorreoDuplicado -> _uiState.update {
+                    it.copy(cargando = false, correoError = "Ya existe una cuenta con este correo.")
+                }
+
+                ResultadoAcceso.CredencialesInvalidas -> _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        clave = "",
+                        errorGeneral = "Correo o contraseña incorrectos."
+                    )
+                }
+
+                is ResultadoAcceso.DatosInvalidos -> _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        errorGeneral = resultado.mensaje ?: "Revisa los datos ingresados."
+                    )
+                }
+
+                is ResultadoAcceso.ErrorServidor -> _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        errorGeneral = "El servidor respondió con un error (${resultado.codigo}). Intenta más tarde."
+                    )
+                }
+
+                ResultadoAcceso.SinConexion -> _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        errorGeneral = "No se pudo conectar con el servidor. Revisa que esté encendido."
+                    )
                 }
             }
         }

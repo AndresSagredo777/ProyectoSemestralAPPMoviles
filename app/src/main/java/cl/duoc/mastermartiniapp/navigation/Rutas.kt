@@ -17,6 +17,9 @@ sealed class Ruta(val ruta: String) {
 
     object Perfil : Ruta("perfil")
 
+    /** Postres del mundo obtenidos desde una API externa (TheMealDB). */
+    object Inspiracion : Ruta("inspiracion")
+
     /** Panel del Chef: publicar recetas (CHEF y ADMIN). */
     object Recetas : Ruta("recetas")
 

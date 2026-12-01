@@ -42,7 +42,8 @@ public class AuthService {
         this.clienteUsuarios = clienteUsuarios;
     }
 
-    public TokenDTO registrar(RegistroDTO dto) {
+    /** Registra credenciales nuevas y devuelve el token de la cuenta creada. */
+    public TokenDTO registrar(RegistroDTO dto, boolean puedeElegirRol) {
         String correo = normalizarCorreo(dto.getCorreo());
 
         if (repository.existsByCorreo(correo)) {
@@ -52,15 +53,18 @@ public class AuthService {
         Credencial credencial = new Credencial();
         credencial.setCorreo(correo);
         credencial.setClaveHash(codificador.encode(dto.getClave()));
-        credencial.setRol(rolValido(dto.getRol()));
+        // Un registro anónimo siempre nace como USUARIO: el rol no se elige desde fuera.
+        credencial.setRol(rolValido(puedeElegirRol ? dto.getRol() : null));
 
         Credencial guardada = repository.save(credencial);
 
+        // Los datos personales viven en usuarios; si no responde, el registro vale igual.
         clienteUsuarios.notificarRegistro(guardada.getId(), guardada.getCorreo(), dto.getNombre());
 
         return construirToken(guardada);
     }
 
+    /** Verifica correo y contraseña, y devuelve un token nuevo. */
     public TokenDTO iniciarSesion(LoginDTO dto) {
         String correo = normalizarCorreo(dto.getCorreo());
 
@@ -77,6 +81,7 @@ public class AuthService {
         return construirToken(credencial);
     }
 
+    /** Describe un token ya validado, sin volver a consultar la base de datos. */
     public SesionDTO describir(Claims claims) {
         return new SesionDTO(
                 claims.getSubject(),
@@ -86,6 +91,7 @@ public class AuthService {
                 claims.getExpiration().toInstant().getEpochSecond());
     }
 
+    /** Cambio de rol, solo para administradores (lo valida el controlador). */
     public SesionDTO cambiarRol(Long id, String rol) {
         Credencial credencial = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Credencial no encontrada"));
@@ -101,6 +107,7 @@ public class AuthService {
                 System.currentTimeMillis() / 1000);
     }
 
+    /** Activa o desactiva una cuenta sin borrar sus credenciales. */
     public SesionDTO cambiarEstado(Long id, boolean activo) {
         Credencial credencial = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Credencial no encontrada"));

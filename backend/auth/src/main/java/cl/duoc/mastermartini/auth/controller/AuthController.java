@@ -15,6 +15,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * API de identidad.
+ *
+ * No expone usuarios: no hay listado de cuentas ni consulta de perfiles.
+ * Solo registro, inicio de sesión, verificación de token y las operaciones
+ * administrativas de rol y estado.
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -31,8 +38,10 @@ public class AuthController {
     }
 
     @PostMapping("/registro")
-    public ResponseEntity<TokenDTO> registrar(@Valid @RequestBody RegistroDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.registrar(dto));
+    public ResponseEntity<TokenDTO> registrar(@Valid @RequestBody RegistroDTO dto, Authentication autenticacion) {
+        // Solo un administrador puede crear cuentas con un rol distinto de USUARIO.
+        boolean puedeElegirRol = esAdministrador(autenticacion);
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.registrar(dto, puedeElegirRol));
     }
 
     @PostMapping("/login")
@@ -40,6 +49,7 @@ public class AuthController {
         return service.iniciarSesion(dto);
     }
 
+    /** Devuelve los datos del token que se está usando. Útil para validar sesiones. */
     @GetMapping("/verificar")
     public SesionDTO verificar(
             @RequestHeader(value = "Authorization", required = false) String cabecera) {
@@ -74,12 +84,14 @@ public class AuthController {
     }
 
     private void exigirAdministrador(Authentication autenticacion) {
-        boolean esAdministrador = autenticacion != null
-                && autenticacion.getAuthorities().stream()
-                        .anyMatch(autoridad -> "ROLE_ADMIN".equals(autoridad.getAuthority()));
-
-        if (!esAdministrador) {
+        if (!esAdministrador(autenticacion)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo un administrador puede hacer esta operación");
         }
+    }
+
+    private boolean esAdministrador(Authentication autenticacion) {
+        return autenticacion != null
+                && autenticacion.getAuthorities().stream()
+                        .anyMatch(autoridad -> "ROLE_ADMIN".equals(autoridad.getAuthority()));
     }
 }

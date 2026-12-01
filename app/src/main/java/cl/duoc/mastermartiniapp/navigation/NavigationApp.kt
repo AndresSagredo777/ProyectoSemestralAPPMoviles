@@ -42,6 +42,7 @@ import cl.duoc.mastermartiniapp.ui.screens.admin.AdminScreen
 import cl.duoc.mastermartiniapp.ui.screens.categories.CategoriasScreen
 import cl.duoc.mastermartiniapp.ui.screens.chef.ChefScreen
 import cl.duoc.mastermartiniapp.ui.screens.home.HomeScreen
+import cl.duoc.mastermartiniapp.ui.screens.inspiracion.InspiracionScreen
 import cl.duoc.mastermartiniapp.ui.screens.perfil.PerfilScreen
 import cl.duoc.mastermartiniapp.ui.screens.videos.VideosScreen
 import cl.duoc.mastermartiniapp.ui.utils.obtenerWindowSizeClass
@@ -198,6 +199,9 @@ private fun GrafoNavegacion(
                     navController.navigate(
                         Ruta.Videos.crearRuta(categoria)
                     )
+                },
+                onAbrirInspiracion = {
+                    navController.navigate(Ruta.Inspiracion.ruta)
                 }
             )
         }
@@ -220,6 +224,17 @@ private fun GrafoNavegacion(
 
             VideosScreen(
                 categoria = categoria,
+                onVolver = { navController.popBackStack() },
+                // Chef y Admin agregan/editan videos; solo el Admin los elimina.
+                puedeEditar = cuenta.rol.puedePublicarRecetas,
+                puedeEliminar = cuenta.rol.puedeGestionarCuentas
+            )
+        }
+
+        // Postres de una API externa (TheMealDB), no depende del backend propio.
+        composable(Ruta.Inspiracion.ruta) {
+
+            InspiracionScreen(
                 onVolver = { navController.popBackStack() }
             )
         }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cl.duoc.mastermartiniapp.model.Cuenta
+import cl.duoc.mastermartiniapp.repository.AutenticacionRepository
 import cl.duoc.mastermartiniapp.repository.CuentasRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,13 @@ class SesionViewModel(application: Application) : AndroidViewModel(application) 
 
     private val repository = CuentasRepository(application)
 
+    private val autenticacion = AutenticacionRepository(application)
+
+    init {
+        // Recupera el token guardado para que el interceptor lo use desde el arranque.
+        viewModelScope.launch { autenticacion.hidratarToken() }
+    }
+
     val estado: StateFlow<EstadoSesion> = repository.sesion
         .map { cuenta -> if (cuenta == null) EstadoSesion.SinSesion else EstadoSesion.Activa(cuenta) }
         .stateIn(
@@ -41,6 +49,6 @@ class SesionViewModel(application: Application) : AndroidViewModel(application) 
         )
 
     fun cerrarSesion() {
-        viewModelScope.launch { repository.cerrarSesion() }
+        viewModelScope.launch { autenticacion.cerrarSesion() }
     }
 }

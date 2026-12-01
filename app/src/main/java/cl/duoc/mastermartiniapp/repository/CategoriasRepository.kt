@@ -5,7 +5,7 @@ import cl.duoc.mastermartiniapp.network.ApiService
 import cl.duoc.mastermartiniapp.network.ClienteRetrofit
 
 class CategoriasRepository(
-    private val api: ApiService = ClienteRetrofit.api
+    private val api: ApiService = ClienteRetrofit.apiCatalogo
 ) {
 
     suspend fun obtenerCategorias(): List<Categoria> {

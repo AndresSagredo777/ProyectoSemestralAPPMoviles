@@ -144,6 +144,27 @@ class AuthApplicationTests {
     }
 
     @Test
+    void unRegistroAnonimoNoPuedePedirRolAdministrador() throws Exception {
+        mvc.perform(post("/api/auth/registro")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"listillo@mastermartini.cl\",\"clave\":\"ClaveSegura1\",\"rol\":\"ADMIN\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rol").value("USUARIO"));
+    }
+
+    @Test
+    void unAdministradorSiPuedeCrearUnaCuentaChef() throws Exception {
+        String admin = tokenDe("admin@mastermartini.cl", "Admin123");
+
+        mvc.perform(post("/api/auth/registro")
+                        .header("Authorization", "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"nuevo.chef@mastermartini.cl\",\"clave\":\"ClaveSegura1\",\"rol\":\"CHEF\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rol").value("CHEF"));
+    }
+
+    @Test
     void unUsuarioNormalNoPuedeCambiarRoles() throws Exception {
         String token = tokenDe("usuario@mastermartini.cl", "Usuario123");
         Long id = idDe("usuario@mastermartini.cl");

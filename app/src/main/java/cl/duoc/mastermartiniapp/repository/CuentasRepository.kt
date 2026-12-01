@@ -81,6 +81,41 @@ class CuentasRepository(context: Context) {
         return creada
     }
 
+    /**
+     * Refleja en el dispositivo una sesión que ya validó el servidor.
+     *
+     * El token y la contraseña viven en el servicio de auth; aquí solo se guarda
+     * lo necesario para que la navegación y los roles sigan funcionando igual.
+     */
+    suspend fun reflejarSesion(nombre: String, correo: String, rol: String) {
+        val correoNormalizado = normalizar(correo)
+        val rolServidor = Rol.entries.find { it.name.equals(rol, ignoreCase = true) } ?: Rol.USUARIO
+
+        dataStore.edit { prefs ->
+            val actuales = cuentasDe(prefs)
+            val existente = actuales.find { it.correo == correoNormalizado }
+
+            val cuenta = existente?.copy(
+                nombre = nombre.ifBlank { existente.nombre },
+                rol = rolServidor
+            ) ?: Cuenta(
+                nombre = nombre.trim(),
+                correo = correoNormalizado,
+                claveHash = "",
+                rol = rolServidor
+            )
+
+            val actualizadas = if (existente == null) {
+                actuales + cuenta
+            } else {
+                actuales.map { if (it.correo == correoNormalizado) cuenta else it }
+            }
+
+            prefs[CLAVE_CUENTAS] = aJson(actualizadas)
+            prefs[CLAVE_SESION] = correoNormalizado
+        }
+    }
+
     suspend fun cerrarSesion() {
         dataStore.edit { prefs -> prefs.remove(CLAVE_SESION) }
     }

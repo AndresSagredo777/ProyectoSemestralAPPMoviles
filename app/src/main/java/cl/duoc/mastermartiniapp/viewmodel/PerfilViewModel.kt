@@ -9,6 +9,7 @@ import cl.duoc.mastermartiniapp.model.Video
 import cl.duoc.mastermartiniapp.repository.FavoritosRepository
 import cl.duoc.mastermartiniapp.repository.FotoPerfilRepository
 import cl.duoc.mastermartiniapp.repository.PerfilRepository
+import cl.duoc.mastermartiniapp.repository.PerfilRemotoRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,9 @@ class PerfilViewModel(
     private val fotoRepository = FotoPerfilRepository(application)
     private val favoritosRepository = FavoritosRepository(application)
 
+    /** Perfil en el microservicio de usuarios (null si no hay sesión). */
+    private val perfilRemoto = PerfilRemotoRepository(application)
+
     private val _uiState = MutableStateFlow(PerfilUiState())
     val uiState: StateFlow<PerfilUiState> = _uiState.asStateFlow()
 
@@ -58,6 +62,18 @@ class PerfilViewModel(
                     telefono = perfil.telefono
                 )
             }
+
+            // Si hay sesión, el servidor manda: sus datos pisan al perfil local.
+            val remoto = perfilRemoto.obtener()
+            if (remoto != null) {
+                _uiState.update { estado ->
+                    estado.copy(
+                        nombre = remoto.nombre.ifBlank { estado.nombre },
+                        telefono = remoto.telefono.orEmpty().ifBlank { estado.telefono }
+                    )
+                }
+            }
+
             perfil.rutaFoto?.let { ruta ->
                 _uiState.update { it.copy(procesandoFoto = true) }
                 val imagen = fotoRepository.cargarImagen(ruta)
@@ -109,13 +125,18 @@ class PerfilViewModel(
             val nombreLimpio = actual.nombre.trim()
             val telefonoLimpio = ValidadorPerfil.normalizarTelefono(actual.telefono)
             perfilRepository.guardarDatos(nombreLimpio, telefonoLimpio)
+
+            // Se guarda siempre en el dispositivo; el servidor se intenta después.
+            val sincronizado = perfilRemoto.guardar(nombreLimpio, telefonoLimpio)
+
             delay(400) // pausa breve para que se vea el indicador de guardado
             _uiState.update {
                 it.copy(
                     guardando = false,
                     guardadoExitoso = true,
                     nombre = nombreLimpio,
-                    telefono = telefonoLimpio
+                    telefono = telefonoLimpio,
+                    mensaje = if (sincronizado) null else "Guardado en el dispositivo. No se pudo sincronizar con el servidor."
                 )
             }
             ocultarConfirmacionLuego()
