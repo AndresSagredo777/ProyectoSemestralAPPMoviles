@@ -8,6 +8,7 @@
 
 services:
   mysql:
+    restart: unless-stopped
     image: mysql:8.4
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -24,6 +25,7 @@ services:
       retries: 30
 
   auth:
+    restart: unless-stopped
     build: ./auth
     environment:
       SERVER_PORT: 8080
@@ -39,6 +41,7 @@ services:
         condition: service_healthy
 
   usuarios:
+    restart: unless-stopped
     build: ./usuarios
     environment:
       SERVER_PORT: 8080
@@ -53,6 +56,7 @@ services:
         condition: service_healthy
 
   catalogo:
+    restart: unless-stopped
     build: ./catalogo
     environment:
       SERVER_PORT: 8080
@@ -67,6 +71,7 @@ services:
         condition: service_healthy
 
   videos:
+    restart: unless-stopped
     build: ./videos
     environment:
       SERVER_PORT: 8080
@@ -81,6 +86,7 @@ services:
         condition: service_healthy
 
   formulario:
+    restart: unless-stopped
     build: ./formulario
     environment:
       SERVER_PORT: 8080

@@ -47,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import cl.duoc.mastermartiniapp.R
 import cl.duoc.mastermartiniapp.model.Video
+import cl.duoc.mastermartiniapp.model.RecetaChef
+import cl.duoc.mastermartiniapp.repository.RecetasChefRepository
 import cl.duoc.mastermartiniapp.network.ClienteRetrofit
 import cl.duoc.mastermartiniapp.viewmodel.FavoritosViewModel
 import cl.duoc.mastermartiniapp.viewmodel.VideosUiState
@@ -82,6 +85,13 @@ fun VideosScreen(
     val idsFavoritos by favoritosViewModel.idsFavoritos.collectAsState()
 
     val context = LocalContext.current
+
+    // Recetas publicadas por el chef: se guardan en el dispositivo y se
+    // muestran en la categoria que les corresponde.
+    val recetasChef by remember {
+        RecetasChefRepository(context.applicationContext).recetas
+    }.collectAsState(initial = emptyList())
+    val recetasCategoria = recetasChef.filter { it.categoria.equals(categoria, ignoreCase = true) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -129,6 +139,7 @@ fun VideosScreen(
     VideosContenido(
         categoria = categoria,
         uiState = uiState,
+        recetas = recetasCategoria,
         idsFavoritos = idsFavoritos,
         onVolver = onVolver,
         snackbarHostState = snackbarHostState,
@@ -197,7 +208,8 @@ fun VideosContenido(
     puedeEliminar: Boolean = false,
     onAgregar: () -> Unit = {},
     onEditar: (Video) -> Unit = {},
-    onEliminar: (Video) -> Unit = {}
+    onEliminar: (Video) -> Unit = {},
+    recetas: List<RecetaChef> = emptyList()
 ) {
 
     val videosCategoria =
@@ -280,7 +292,7 @@ fun VideosContenido(
                 )
             }
 
-            videosCategoria.isEmpty() -> {
+            videosCategoria.isEmpty() && recetas.isEmpty() -> {
 
                 EstadoVacioVideos(
                     categoria = categoria,
@@ -295,6 +307,7 @@ fun VideosContenido(
 
                 ListaVideos(
                     videos = videosCategoria,
+                    recetas = recetas,
                     idsFavoritos = idsFavoritos,
                     onVerVideo = onVerVideo,
                     onAlternarFavorito = onAlternarFavorito,
@@ -324,7 +337,8 @@ fun ListaVideos(
     puedeEditar: Boolean = false,
     puedeEliminar: Boolean = false,
     onEditar: (Video) -> Unit = {},
-    onEliminar: (Video) -> Unit = {}
+    onEliminar: (Video) -> Unit = {},
+    recetas: List<RecetaChef> = emptyList()
 ) {
 
     LazyColumn(
@@ -334,6 +348,19 @@ fun ListaVideos(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
+        if (recetas.isNotEmpty()) {
+            item {
+                Text("Recetas del chef", style = MaterialTheme.typography.titleMedium)
+            }
+            items(recetas, key = { "receta-${it.id}" }) { receta ->
+                TarjetaReceta(receta)
+            }
+        }
+        if (videos.isNotEmpty()) {
+            item {
+                Text("Videos", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         items(videos, key = { it.id }) { video ->
 
             VideoCard(
@@ -653,6 +680,43 @@ fun EstadoVacioVideos(
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+@Composable
+fun TarjetaReceta(receta: RecetaChef) {
+    var expandida by rememberSaveable(receta.id) { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = receta.categoria.uppercase(),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium
+            )
+            Text(text = receta.titulo, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = "Por ${receta.autorNombre} - ${receta.ingredientes.size} ingredientes",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = { expandida = !expandida }) {
+                Text(if (expandida) "Ocultar ingredientes" else "Ver ingredientes")
+            }
+            if (expandida) {
+                receta.ingredientes.forEach { ingrediente ->
+                    Text(text = "• $ingrediente", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }

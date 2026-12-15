@@ -1,8 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
+val apiHost: String = run {
+    val props = Properties()
+    val archivo = rootProject.file("local.properties")
+    if (archivo.exists()) archivo.inputStream().use { props.load(it) }
+    props.getProperty("apiHost") ?: "10.0.2.2"
+}
+val apiAlb: Boolean = run {
+    val props = Properties()
+    val archivo = rootProject.file("local.properties")
+    if (archivo.exists()) archivo.inputStream().use { props.load(it) }
+    props.getProperty("apiAlb")?.toBoolean() ?: false
+}
 android {
     namespace = "cl.duoc.mastermartiniapp"
 
@@ -11,6 +25,8 @@ android {
     }
 
     defaultConfig {
+        buildConfigField("String", "API_HOST", "\"$apiHost\"")
+        buildConfigField("boolean", "API_ALB", apiAlb.toString())
         applicationId = "cl.duoc.mastermartiniapp"
         minSdk = 24
         targetSdk = 37
@@ -35,6 +51,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
